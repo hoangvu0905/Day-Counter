@@ -1,0 +1,51 @@
+@page "/"
+@implements IDisposable
+@inject ILocalCounterStore Store
+@inject IDayCountingService Counting
+@inject LocalizationService Loc
+
+<PageTitle>@Loc["TotalDays"] — Annum</PageTitle>
+
+@if (_loading)
+{
+    <p class="muted">…</p>
+}
+else if (_primary is null)
+{
+    <div class="headline">
+        <h1>@Loc["NoPrimaryTitle"]</h1>
+        <p class="subtitle">@Loc["NoPrimaryHint"]</p>
+        <NavLink class="btn primary" href="counters">@Loc["Add"]</NavLink>
+    </div>
+}
+else
+{
+    <div class="headline">
+        <div class="big-number" style="color:@_primary.ColorHex">@_count!.TotalDays</div>
+        <div class="label">@Loc.CountText(_count)</div>
+        <div class="subtitle">@_primary.Title</div>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private DayCounterItem? _primary;
+    private CountResult? _count;
+
+    protected override void OnInitialized() => Loc.OnChange += StateHasChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await Store.GetSettingsAsync();
+        Loc.SetLanguage(settings.Language);
+
+        _primary = await Store.GetPrimaryAsync();
+        if (_primary is not null)
+        {
+            _count = Counting.GetCountForToday(_primary);
+        }
+        _loading = false;
+    }
+
+    public void Dispose() => Loc.OnChange -= StateHasChanged;
+}

@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:background="#FFFFFF"
+    android:padding="12dp">
+    <TextView
+        android:id="@+id/widget_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="14sp"
+        android:textColor="#333333"
+        android:maxLines="1"
+        android:text="Primary" />
+    <TextView
+        android:id="@+id/widget_number"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:textSize="28sp"
+        android:textStyle="bold"
+        android:textColor="#2196F3"
+        android:text="0 days" />
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="8dp"
+        android:layout_marginBottom="8dp"
+        android:background="#EEEEEE" />
+    <TextView android:id="@+id/widget_line1" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#666666" android:maxLines="1" />
+    <TextView android:id="@+id/widget_line2" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#666666" android:maxLines="1" />
+    <TextView android:id="@+id/widget_line3" android:layout_width="match_parent" android:layout_height="wrap_content" android:textSize="12sp" android:textColor="#666666" android:maxLines="1" />
+</LinearLayout>

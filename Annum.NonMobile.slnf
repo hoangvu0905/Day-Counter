@@ -1,0 +1,12 @@
+{
+  "solution": {
+    "path": "Annum.sln",
+    "projects": [
+      "src\\Annum.Core\\Annum.Core.csproj",
+      "src\\Annum.Infrastructure\\Annum.Infrastructure.csproj",
+      "src\\Annum.API\\Annum.API.csproj",
+      "src\\Annum.Web\\Annum.Web.csproj",
+      "tests\\Annum.Tests\\Annum.Tests.csproj"
+    ]
+  }
+}

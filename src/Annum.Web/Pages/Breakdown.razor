@@ -1,0 +1,49 @@
+@page "/breakdown"
+@implements IDisposable
+@inject ILocalCounterStore Store
+@inject IDayCountingService Counting
+@inject LocalizationService Loc
+
+<PageTitle>@Loc["Breakdown"] — Annum</PageTitle>
+
+@if (_loading)
+{
+    <p class="muted">…</p>
+}
+else if (_primary is null)
+{
+    <div class="headline">
+        <h1>@Loc["NoPrimaryTitle"]</h1>
+        <p class="subtitle">@Loc["NoPrimaryHint"]</p>
+    </div>
+}
+else
+{
+    <div class="headline">
+        <div class="big-number" style="color:@_primary.ColorHex; font-size:2.5rem;">@Loc.BreakdownText(_breakdown!)</div>
+        <div class="subtitle">@_primary.Title</div>
+    </div>
+}
+
+@code {
+    private bool _loading = true;
+    private DayCounterItem? _primary;
+    private DateBreakdown? _breakdown;
+
+    protected override void OnInitialized() => Loc.OnChange += StateHasChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await Store.GetSettingsAsync();
+        Loc.SetLanguage(settings.Language);
+
+        _primary = await Store.GetPrimaryAsync();
+        if (_primary is not null)
+        {
+            _breakdown = Counting.GetBreakdown(_primary);
+        }
+        _loading = false;
+    }
+
+    public void Dispose() => Loc.OnChange -= StateHasChanged;
+}

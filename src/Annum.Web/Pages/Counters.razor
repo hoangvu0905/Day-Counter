@@ -1,0 +1,182 @@
+@page "/counters"
+@implements IDisposable
+@inject ILocalCounterStore Store
+@inject ClientAuthService Auth
+@inject ISyncService Sync
+@inject LocalizationService Loc
+
+<PageTitle>@Loc["Counters"] — Annum</PageTitle>
+
+<div class="cal-toolbar">
+    <h1 style="margin:0;font-size:1.4rem;">@Loc["Counters"]</h1>
+    <span class="spacer"></span>
+    @if (Auth.IsAuthenticated)
+    {
+        <button class="btn" @onclick="SyncAsync" disabled="@_busy">@Loc["Sync"]</button>
+    }
+    <button class="btn primary" @onclick="StartAdd">@Loc["Add"]</button>
+</div>
+
+@if (_message is not null)
+{
+    <p class="muted">@_message</p>
+}
+
+@if (_editing is not null)
+{
+    <div class="card">
+        <div class="field">
+            <label>@Loc["FieldTitle"]</label>
+            <input type="text" @bind="_editing.Title" />
+        </div>
+        <div class="field">
+            <label>@Loc["TargetDate"]</label>
+            <input type="date" @bind="_editing.TargetDate" />
+        </div>
+        <div class="field">
+            <label>@Loc["Color"]</label>
+            <input type="color" @bind="_editing.ColorHex" />
+        </div>
+        <label class="check"><input type="checkbox" @bind="_editing.IncludeCurrentDay" /> @Loc["IncludeCurrentDay"]</label>
+        <label class="check"><input type="checkbox" @bind="_editing.CountDown" /> @Loc["Countdown"]</label>
+        <label class="check"><input type="checkbox" @bind="_editing.StopCountingOnEncounter" /> @Loc["StopOnEncounter"]</label>
+        <label class="check"><input type="checkbox" @bind="_editing.IsHiddenFromCalendar" /> @Loc["HideFromCalendar"]</label>
+        <label class="check"><input type="checkbox" @bind="_editing.IsPrimary" /> @Loc["Primary"]</label>
+        <div class="cal-toolbar">
+            <button class="btn primary" @onclick="SaveAsync" disabled="@_invalid">@Loc["Save"]</button>
+            <button class="btn" @onclick="() => _editing = null">@Loc["Cancel"]</button>
+            @if (_invalid)
+            {
+                <span class="error-text">@Loc["FieldTitle"]?</span>
+            }
+        </div>
+    </div>
+}
+
+@if (_counters.Count == 0)
+{
+    <p class="muted">@Loc["EmptyCounters"]</p>
+}
+else
+{
+    @foreach (var c in _counters)
+    {
+        <div class="card">
+            <div class="row1">
+                <span class="swatch" style="background:@c.ColorHex"></span>
+                <strong>@c.Title</strong>
+                @if (c.IsPrimary)
+                {
+                    <span class="badge-primary">@Loc["Primary"]</span>
+                }
+                <span class="spacer"></span>
+                @if (!c.IsPrimary)
+                {
+                    <button class="btn" @onclick="() => MakePrimaryAsync(c)">@Loc["MakePrimary"]</button>
+                }
+                <button class="btn" @onclick="() => StartEdit(c)">@Loc["Edit"]</button>
+                <button class="btn danger" @onclick="() => DeleteAsync(c)">@Loc["Delete"]</button>
+            </div>
+            <div class="muted">
+                @c.TargetDate.ToString("yyyy-MM-dd")
+                @if (c.IsHiddenFromCalendar) { <text> · @Loc["HideFromCalendar"]</text> }
+                @if (c.CountDown) { <text> · @Loc["Countdown"]</text> }
+            </div>
+        </div>
+    }
+}
+
+@code {
+    private readonly List<DayCounterItem> _counters = new();
+    private DayCounterItem? _editing;
+    private string? _message;
+    private bool _busy;
+
+    private bool _invalid => _editing is not null && string.IsNullOrWhiteSpace(_editing.Title);
+
+    protected override void OnInitialized() => Loc.OnChange += StateHasChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var settings = await Store.GetSettingsAsync();
+        Loc.SetLanguage(settings.Language);
+        await ReloadAsync();
+    }
+
+    private async Task ReloadAsync()
+    {
+        _counters.Clear();
+        _counters.AddRange((await Store.GetAllAsync()).OrderBy(c => c.TargetDate));
+        StateHasChanged();
+    }
+
+    private void StartAdd() => _editing = new DayCounterItem
+    {
+        Id = Guid.NewGuid(),
+        Title = string.Empty,
+        TargetDate = DateTime.Today,
+        ColorHex = "#2196F3",
+    };
+
+    private void StartEdit(DayCounterItem c) => _editing = Clone(c);
+
+    private async Task SaveAsync()
+    {
+        if (_editing is null || _invalid) return;
+        await Store.SaveAsync(_editing);
+        _editing = null;
+        await ReloadAsync();
+    }
+
+    private async Task MakePrimaryAsync(DayCounterItem c)
+    {
+        var copy = Clone(c);
+        copy.IsPrimary = true;
+        await Store.SaveAsync(copy);
+        await ReloadAsync();
+    }
+
+    private async Task DeleteAsync(DayCounterItem c)
+    {
+        await Store.DeleteAsync(c.Id);
+        await ReloadAsync();
+    }
+
+    private async Task SyncAsync()
+    {
+        if (Auth.UserId is not { } userId) return;
+        _busy = true;
+        try
+        {
+            await Sync.SyncAsync(userId);
+            _message = Loc["Synced"];
+            await ReloadAsync();
+        }
+        catch (Exception ex)
+        {
+            _message = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private static DayCounterItem Clone(DayCounterItem c) => new()
+    {
+        Id = c.Id,
+        UserId = c.UserId,
+        Title = c.Title,
+        TargetDate = c.TargetDate,
+        ColorHex = c.ColorHex,
+        IncludeCurrentDay = c.IncludeCurrentDay,
+        CountDown = c.CountDown,
+        IsHiddenFromCalendar = c.IsHiddenFromCalendar,
+        StopCountingOnEncounter = c.StopCountingOnEncounter,
+        IsPrimary = c.IsPrimary,
+        LastModifiedUtc = c.LastModifiedUtc,
+        SyncStatus = c.SyncStatus,
+    };
+
+    public void Dispose() => Loc.OnChange -= StateHasChanged;
+}

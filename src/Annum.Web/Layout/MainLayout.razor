@@ -1,0 +1,47 @@
+@inherits LayoutComponentBase
+@implements IDisposable
+@inject LocalizationService Loc
+@inject ClientAuthService Auth
+
+<div class="annum-app">
+    <header class="annum-header">
+        <span class="brand">@Loc["AppName"]</span>
+        <nav class="tabs">
+            <NavLink class="tab" href="" Match="NavLinkMatch.All">@Loc["TotalDays"]</NavLink>
+            <NavLink class="tab" href="breakdown">@Loc["Breakdown"]</NavLink>
+            <NavLink class="tab" href="counters">@Loc["Counters"]</NavLink>
+            <NavLink class="tab" href="calendar">@Loc["Calendar"]</NavLink>
+        </nav>
+        <span class="auth">
+            @if (Auth.IsAuthenticated)
+            {
+                <span class="who">@Auth.Email</span>
+                <NavLink class="tab" href="login">@Loc["Logout"]</NavLink>
+            }
+            else
+            {
+                <NavLink class="tab" href="login">@Loc["Login"]</NavLink>
+            }
+        </span>
+    </header>
+
+    <main class="annum-main">
+        @Body
+    </main>
+</div>
+
+@code {
+    protected override void OnInitialized()
+    {
+        Loc.OnChange += StateHasChanged;
+        Auth.AuthChanged += StateHasChanged;
+    }
+
+    protected override async Task OnInitializedAsync() => await Auth.InitializeAsync();
+
+    public void Dispose()
+    {
+        Loc.OnChange -= StateHasChanged;
+        Auth.AuthChanged -= StateHasChanged;
+    }
+}

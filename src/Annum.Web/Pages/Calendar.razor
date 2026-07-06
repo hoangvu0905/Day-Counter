@@ -1,0 +1,117 @@
+@page "/calendar"
+@implements IDisposable
+@inject ILocalCounterStore Store
+@inject ICalendarService CalendarService
+@inject LocalizationService Loc
+
+<PageTitle>@Loc["Calendar"] — Annum</PageTitle>
+
+<div class="cal-toolbar">
+    <button class="btn" @onclick="PrevMonth">‹</button>
+    <strong>@Loc.MonthName(_month) @_year</strong>
+    <button class="btn" @onclick="NextMonth">›</button>
+    <span class="spacer"></span>
+
+    <label class="muted">@Loc["Language"]</label>
+    <select value="@_settings.Language" @onchange="OnLanguageChanged">
+        <option value="vi-VN">Tiếng Việt</option>
+        <option value="en-US">English</option>
+    </select>
+
+    <label class="muted">@Loc["StartOfWeek"]</label>
+    <select value="@((int)_settings.StartOfWeek)" @onchange="OnStartOfWeekChanged">
+        <option value="1">@Loc.WeekdayShort(DayOfWeek.Monday)</option>
+        <option value="0">@Loc.WeekdayShort(DayOfWeek.Sunday)</option>
+    </select>
+</div>
+
+@if (_month_data is not null)
+{
+    <div class="cal-grid">
+        @foreach (var day in Loc.OrderedWeekdays(_settings.StartOfWeek))
+        {
+            <div class="cal-head">@Loc.WeekdayShort(day)</div>
+        }
+
+        @foreach (var week in _month_data.Weeks)
+        {
+            @foreach (var cell in week)
+            {
+                <div class="cal-cell @(cell.IsCurrentMonth ? "" : "other-month") @(cell.IsToday ? "today" : "")">
+                    <div class="solar">@cell.SolarDate.Day</div>
+                    <div class="lunar">@(cell.LunarDay == 1 ? $"{cell.LunarDay}/{cell.LunarMonth}" : cell.LunarDay.ToString())</div>
+                    @if (cell.IsHoliday)
+                    {
+                        <div class="holiday">@cell.HolidayName</div>
+                    }
+                    <div class="overlays">
+                        @foreach (var o in cell.Overlays)
+                        {
+                            <span class="overlay-index" style="background:@o.ColorHex" title="@o.Title">@o.Index</span>
+                        }
+                    </div>
+                </div>
+            }
+        }
+    </div>
+}
+
+@code {
+    private int _year;
+    private int _month;
+    private AppSettings _settings = new();
+    private List<DayCounterItem> _counters = new();
+    private CalendarMonth? _month_data;
+
+    protected override void OnInitialized() => Loc.OnChange += StateHasChanged;
+
+    protected override async Task OnInitializedAsync()
+    {
+        _settings = await Store.GetSettingsAsync();
+        Loc.SetLanguage(_settings.Language);
+
+        var today = DateTime.Today;
+        _year = today.Year;
+        _month = today.Month;
+
+        await BuildAsync();
+    }
+
+    private async Task BuildAsync()
+    {
+        _counters = await Store.GetAllAsync();
+        _month_data = CalendarService.BuildMonth(_year, _month, _counters, _settings);
+        StateHasChanged();
+    }
+
+    private async Task PrevMonth()
+    {
+        var d = new DateOnly(_year, _month, 1).AddMonths(-1);
+        _year = d.Year; _month = d.Month;
+        await BuildAsync();
+    }
+
+    private async Task NextMonth()
+    {
+        var d = new DateOnly(_year, _month, 1).AddMonths(1);
+        _year = d.Year; _month = d.Month;
+        await BuildAsync();
+    }
+
+    private async Task OnLanguageChanged(ChangeEventArgs e)
+    {
+        _settings.Language = (string)e.Value!;
+        await Store.SaveSettingsAsync(_settings);
+        Loc.SetLanguage(_settings.Language);
+        await BuildAsync();
+    }
+
+    private async Task OnStartOfWeekChanged(ChangeEventArgs e)
+    {
+        _settings.StartOfWeek = (DayOfWeek)int.Parse((string)e.Value!);
+        await Store.SaveSettingsAsync(_settings);
+        await BuildAsync();
+    }
+
+    public void Dispose() => Loc.OnChange -= StateHasChanged;
+}

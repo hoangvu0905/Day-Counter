@@ -1,0 +1,80 @@
+@page "/login"
+@implements IDisposable
+@inject ClientAuthService Auth
+@inject LocalizationService Loc
+@inject NavigationManager Nav
+
+<PageTitle>@Loc["Login"] — Annum</PageTitle>
+
+@if (Auth.IsAuthenticated)
+{
+    <div class="headline">
+        <p class="muted">@Loc["SignedInAs"]</p>
+        <h1 style="font-size:1.5rem;">@Auth.Email</h1>
+        <button class="btn" @onclick="LogoutAsync">@Loc["Logout"]</button>
+    </div>
+}
+else
+{
+    <div class="card" style="max-width:360px;margin:2rem auto;">
+        <p class="muted">@Loc["Anonymous"]</p>
+        <div class="field">
+            <label>@Loc["Email"]</label>
+            <input type="email" @bind="_email" />
+        </div>
+        <div class="field">
+            <label>@Loc["Password"]</label>
+            <input type="password" @bind="_password" />
+        </div>
+        <div class="cal-toolbar">
+            <button class="btn primary" @onclick="LoginAsync" disabled="@_busy">@Loc["Login"]</button>
+            <button class="btn" @onclick="RegisterAsync" disabled="@_busy">@Loc["Register"]</button>
+        </div>
+        @if (_error is not null)
+        {
+            <p class="error-text">@_error</p>
+        }
+    </div>
+}
+
+@code {
+    private string _email = string.Empty;
+    private string _password = string.Empty;
+    private string? _error;
+    private bool _busy;
+
+    protected override void OnInitialized() => Loc.OnChange += StateHasChanged;
+
+    private async Task LoginAsync() => await RunAsync(() => Auth.LoginAsync(_email, _password));
+
+    private async Task RegisterAsync() => await RunAsync(() => Auth.RegisterAsync(_email, _password));
+
+    private async Task RunAsync(Func<Task<bool>> action)
+    {
+        _error = null;
+        _busy = true;
+        try
+        {
+            if (await action())
+            {
+                Nav.NavigateTo("");
+            }
+            else
+            {
+                _error = "Authentication failed.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _error = ex.Message;
+        }
+        finally
+        {
+            _busy = false;
+        }
+    }
+
+    private async Task LogoutAsync() => await Auth.LogoutAsync();
+
+    public void Dispose() => Loc.OnChange -= StateHasChanged;
+}
